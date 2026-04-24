@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>ELren · Neon Galaxy AI Voice</title>
+  <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --neon-cyan: #00f0ff;
+      --neon-magenta: #ff00e5;
+      --neon-purple: #b300ff;
+      --neon-green: #19c37d;
+      --bg-deep: #0a0a12;
+      --card-glass: rgba(10, 10, 25, 0.75);
+      --border-glow: rgba(0, 240, 255, 0.4);
+      --text-neon: #e0f0ff;
+      --text-dim: #7b8cbf;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: #000;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      overflow: hidden;
+      color: var(--text-neon);
+      position: relative;
+      perspective: 1200px;
+    }
+
+    /* 🌌 STAR BACKGROUND */
+    .stars {
+      position: fixed;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .stars::before,
+    .stars::after {
+      content: "";
+      position: absolute;
+      width: 200%;
+      height: 200%;
+      background-image: radial-gradient(2px 2px at 20px 30px, #fff, transparent),
+        radial-gradient(2px 2px at 40px 70px, #fff, transparent),
+        radial-gradient(1px 1px at 90px 40px, #fff, transparent),
+        radial-gradient(1px 1px at 130px 80px, #fff, transparent),
+        radial-gradient(2px 2px at 160px 120px, #fff, transparent),
+        radial-gradient(1px 1px at 200px 200px, #fff, transparent),
+        radial-gradient(2px 2px at 250px 300px, #fff, transparent),
+        radial-gradient(1px 1px at 300px 150px, #fff, transparent),
+        radial-gradient(2px 2px at 350px 400px, #fff, transparent),
+        radial-gradient(1px 1px at 400px 250px, #fff, transparent);
+      background-repeat: repeat;
+      animation: starMove 60s linear infinite;
+      opacity: 0.6;
+    }
+
+    .stars::after {
+      animation-duration: 120s;
+      opacity: 0.3;
+    }
+
+    @keyframes starMove {
+      from {
+        transform: translateY(0px);
+      }
+      to {
+        transform: translateY(-1000px);
+      }
+    }
+
+    /* WELCOME SCREEN */
+    #welcomeScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: radial-gradient(circle at center, rgba(20, 10, 40, 0.9) 0%, rgba(5, 5, 15, 0.98) 100%);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    #welcomeScreen.hidden {
+      opacity: 0;
+      transform: scale(1.05);
+      pointer-events: none;
+    }
+
+    .welcome-title {
+      font-size: clamp(2.5rem, 8vw, 3.5rem);
+      font-weight: 700;
+      background: linear-gradient(135deg, #fff, var(--neon-cyan));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 30px var(--neon-cyan);
+    }
+
+    .neon-btn {
+      background: transparent;
+      border: 2px solid var(--neon-cyan);
+      color: var(--neon-cyan);
+      padding: 14px 48px;
+      border-radius: 40px;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 2px;
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.5);
+      transition: all 0.3s;
+    }
+
+    .neon-btn:hover {
+      background: var(--neon-cyan);
+      color: #000;
+    }
+
+    /* AUTH SCREEN */
+    #authScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: rgba(5, 5, 15, 0.85);
+      backdrop-filter: blur(12px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #authScreen.active {
+      display: flex;
+    }
+
+    .auth-card {
+      background: var(--card-glass);
+      border: 1px solid var(--border-glow);
+      border-radius: 24px;
+      padding: 32px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 0 40px rgba(0, 240, 255, 0.2);
+      backdrop-filter: blur(20px);
+    }
+
+    .auth-input-group {
+      margin-bottom: 18px;
+    }
+
+    .auth-input-group label {
+      display: block;
+      color: var(--neon-cyan);
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+
+    .auth-input-group input {
+      width: 100%;
+      background: rgba(20, 20, 40, 0.8);
+      border: 1px solid var(--border-glow);
+      border-radius: 12px;
+      padding: 14px;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .auth-input-group input:focus {
+      border-color: var(--neon-magenta);
+      box-shadow: 0 0 15px rgba(255, 0, 229, 0.4);
+    }
+
+    .auth-btn {
+      width: 100%;
+      background: var(--neon-cyan);
+      color: #0a0a12;
+      border: none;
+      padding: 14px;
+      border-radius: 30px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    .auth-error {
+      background: rgba(255, 51, 102, 0.2);
+      border: 1px solid #ff3366;
+      color: #ff3366;
+      padding: 12px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      display: none;
+    }
+
+    .auth-error.show {
+      display: block;
+    }
+
+    /* SIDEBAR */
+    .sidebar {
+      width: 280px;
+      background: rgba(8, 8, 20, 0.8);
+      backdrop-filter: blur(25px);
+      border-right: 1px solid rgba(0, 240, 255, 0.3);
+      display: flex;
+      flex-direction: column;
+      z-index: 50;
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .sidebar-header {
+      padding: 16px;
+    }
+
+    .new-chat-btn {
+      width: 100%;
+      background: transparent;
+      border: 1px solid var(--neon-cyan);
+      color: var(--neon-cyan);
+      border-radius: 30px;
+      padding: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: 0.2s;
+    }
+
+    .new-chat-btn:hover {
+      background: rgba(0, 240, 255, 0.15);
+    }
+
+    .sidebar-history {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 12px;
+    }
+
+    .history-item {
+      padding: 12px;
+      border-radius: 12px;
+      color: var(--text-dim);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+
+    .history-item:hover {
+      background: rgba(0, 240, 255, 0.1);
+      color: #fff;
+    }
+
+    .sidebar-footer {
+      padding: 16px;
+      border-top: 1px solid var(--border-glow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+
+    .user-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--neon-cyan), var(--neon-magenta));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+    }
+
+    .token-badge {
+      background: rgba(0, 240, 255, 0.2);
+      color: var(--neon-cyan);
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+    }
+
+    /* MAIN CHAT AREA */
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      z-index: 1;
+      min-width: 0;
+    }
+
+    .chat-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      scroll-behavior: smooth;
+    }
+
+    .message {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      animation: fadeSlide 0.3s ease;
+    }
+
+    .message.user {
+      justify-content: flex-end;
+    }
+
+    .message-bubble {
+      max-width: 80%;
+      padding: 14px 18px;
+      border-radius: 20px;
+      background: rgba(20, 20, 40, 0.7);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      line-height: 1.5;
+      word-wrap: break-word;
+    }
+
+    .message.user .message-bubble {
+      background: rgba(0, 240, 255, 0.15);
+      border-color: var(--neon-cyan);
+    }
+
+    .message.assistant .message-bubble {
+      border-color: var(--neon-magenta);
+    }
+
+    .typing-indicator {
+      display: flex;
+      gap: 6px;
+      padding: 8px 0;
+    }
+
+    .typing-indicator span {
+      width: 8px;
+      height: 8px;
+      background: var(--neon-cyan);
+      border-radius: 50%;
+      animation: bounce 1.4s infinite;
+    }
+
+    .typing-indicator span:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    .typing-indicator span:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    @keyframes bounce {
+      0%,
+      80%,
+      100% {
+        transform: scale(0.6);
+        opacity: 0.4;
+      }
+      40% {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    @keyframes fadeSlide {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* INPUT AREA */
+    .input-area {
+      padding: 16px 20px 24px;
+      background: rgba(8, 8, 20, 0.7);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border-glow);
+    }
+
+    .input-container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .input-box {
+      display: flex;
+      align-items: flex-end;
+      background: rgba(20, 20, 40, 0.7);
+      border-radius: 30px;
+      padding: 8px 8px 8px 20px;
+      border: 1px solid var(--neon-cyan);
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
+    }
+
+    .input-box textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 16px;
+      resize: none;
+      outline: none;
+      max-height: 150px;
+      padding: 8px 0;
+      font-family: inherit;
+    }
+
+    .input-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .input-btn {
+      background: transparent;
+      border: none;
+      color: var(--neon-cyan);
+      font-size: 22px;
+      cursor: pointer;
+      padding: 8px 10px;
+      border-radius: 50%;
+      transition: 0.2s;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-btn.send {
+      background: var(--neon-cyan);
+      color: #0a0a12;
+      border-radius: 50%;
+    }
+
+    .input-btn:disabled {
+      opacity: 0.4;
+    }
+
+    /* VOICE ORB OVERLAY - Galaxy AI Core Design */
+    .voice-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.95);
+      backdrop-filter: blur(20px);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 40px;
+      perspective: 1200px;
+    }
+
+    .voice-overlay.active {
+      display: flex;
+    }
+
+    /* MAIN GALAXY ORB SYSTEM */
+    .galaxy-container {
+      position: relative;
+      width: clamp(200px, 50vw, 300px);
+      height: clamp(200px, 50vw, 300px);
+      transform-style: preserve-3d;
+      animation: globalRotate 4s linear infinite;
+    }
+
+    /* CORE ORB */
+    .core-orb {
+      position: absolute;
+      width: 45%;
+      height: 45%;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--neon-green), #0a0f0c);
+      box-shadow: 0 0 30px var(--neon-green), 0 0 100px rgba(25, 195, 125, 0.7);
+      animation: orbPulse 1.5s ease-in-out infinite;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem;
+      cursor: pointer;
+    }
+
+    .core-orb.listening {
+      background: radial-gradient(circle, #ffaa00, #ff3366);
+      box-shadow: 0 0 40px #ffaa00, 0 0 120px rgba(255, 170, 0, 0.8);
+      animation: orbListen 0.8s ease-in-out infinite alternate;
+    }
+
+    .core-orb.thinking {
+      background: radial-gradient(circle, var(--neon-magenta), var(--neon-purple));
+      box-shadow: 0 0 40px var(--neon-magenta), 0 0 120px rgba(255, 0, 229, 0.8);
+      animation: orbThink 1.2s ease-in-out infinite;
+    }
+
+    /* RINGS */
+    .galaxy-ring {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      top: 0;
+      left: 0;
+      border-radius: 50%;
+      transform-style: preserve-3d;
+    }
+
+    .galaxy-ring::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 10px solid transparent;
+      background: linear-gradient(#000, #000) padding-box,
+        conic-gradient(var(--neon-cyan), var(--neon-green), var(--neon-magenta), var(--neon-cyan)) border-box;
+      box-shadow: inset 0 0 25px rgba(0, 240, 255, 0.5), 0 0 40px rgba(0, 240, 255, 0.4);
+    }
+
+    .galaxy-ring::after {
+      content: "";
+      position: absolute;
+      inset: 30px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 240, 255, 0.2), transparent 70%);
+    }
+
+    .ring-1 {
+      animation: spinZ 2s linear infinite;
+    }
+
+    .ring-2 {
+      transform: rotateX(70deg);
+      animation: spinX 2.5s linear infinite;
+    }
+
+    .ring-3 {
+      transform: rotateY(70deg);
+      animation: spinY 3s linear infinite;
+    }
+
+    @keyframes globalRotate {
+      0% {
+        transform: rotateX(0deg) rotateY(0deg);
+      }
+      100% {
+        transform: rotateX(360deg) rotateY(360deg);
+      }
+    }
+
+    @keyframes spinZ {
+      from {
+        transform: rotateZ(0deg);
+      }
+      to {
+        transform: rotateZ(360deg);
+      }
+    }
+
+    @keyframes spinX {
+      from {
+        transform: rotateX(70deg) rotateZ(0deg);
+      }
+      to {
+        transform: rotateX(70deg) rotateZ(360deg);
+      }
+    }
+
+    @keyframes spinY {
+      from {
+        transform: rotateY(70deg) rotateZ(0deg);
+      }
+      to {
+        transform: rotateY(70deg) rotateZ(360deg);
+      }
+    }
+
+    @keyframes orbPulse {
+      0%,
+      100% {
+        transform: translate(-50%, -50%) scale(1);
+      }
+      50% {
+        transform: translate(-50%, -50%) scale(1.15);
+      }
+    }
+
+    @keyframes orbListen {
+      from {
+        transform: translate(-50%, -50%) scale(1);
+        box-shadow: 0 0 40px #ffaa00, 0 0 120px rgba(255, 170, 0, 0.8);
+      }
+      to {
+        transform: translate(-50%, -50%) scale(1.25);
+        box-shadow: 0 0 60px #ffaa00, 0 0 160px rgba(255, 170, 0, 1);
+      }
+    }
+
+    @keyframes orbThink {
+      0%,
+      100% {
+        transform: translate(-50%, -50%) scale(1) rotate(0deg);
+      }
+      25% {
+        transform: translate(-50%, -50%) scale(1.1) rotate(5deg);
+      }
+      50% {
+        transform: translate(-50%, -50%) scale(1.05) rotate(-5deg);
+      }
+      75% {
+        transform: translate(-50%, -50%) scale(1.1) rotate(3deg);
+      }
+    }
+
+    .voice-status {
+      font-size: clamp(16px, 4vw, 20px);
+      color: var(--neon-cyan);
+      text-align: center;
+      text-shadow: 0 0 20px var(--neon-cyan);
+    }
+
+    .voice-close-btn {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: transparent;
+      border: 1px solid var(--neon-cyan);
+      color: var(--neon-cyan);
+      padding: 10px 24px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 16px;
+      z-index: 10;
+    }
+
+    /* Mobile toggle */
+    .mobile-toggle {
+      display: none;
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 60;
+      background: var(--neon-cyan);
+      color: #000;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      border: none;
+      box-shadow: 0 0 20px var(--neon-cyan);
+      cursor: pointer;
+    }
+
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+        width: 280px;
+      }
+      .sidebar.open {
+        transform: translateX(0);
+      }
+      .mobile-toggle {
+        display: flex;
+      }
+      .message-bubble {
+        max-width: 90%;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .auth-card {
+        padding: 24px;
+      }
+      .input-box {
+        padding: 6px 6px 6px 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 🌌 STAR BACKGROUND -->
+  <div class="stars"></div>
+
+  <!-- WELCOME SCREEN -->
+  <div id="welcomeScreen">
+    <div class="welcome-title">ELren</div>
+    <p style="color:var(--text-dim);max-width:300px;text-align:center;font-size:18px;">Neon Galaxy AI · Voice Powered</p>
+    <button class="neon-btn" id="welcomeBtn">Enter the Neon</button>
+  </div>
+
+  <!-- AUTH SCREEN -->
+  <div id="authScreen">
+    <div class="auth-card">
+      <div style="text-align:center;margin-bottom:24px;">
+        <div style="font-size:40px;margin-bottom:8px;">🌌</div>
+        <h2 id="authTitle" style="color:var(--neon-cyan);">Welcome back</h2>
+      </div>
+      <div class="auth-error" id="authError"></div>
+      <div id="loginForm">
+        <div class="auth-input-group"><label>Email</label><input type="email" id="loginEmail" placeholder="cosmic@galaxy.com"></div>
+        <div class="auth-input-group"><label>Password</label><input type="password" id="loginPassword" placeholder="········"></div>
+        <button class="auth-btn" id="loginBtn">Login</button>
+      </div>
+      <div id="signupForm" style="display:none;">
+        <div class="auth-input-group"><label>Name</label><input type="text" id="signupName" placeholder="Your name"></div>
+        <div class="auth-input-group"><label>Email</label><input type="email" id="signupEmail" placeholder="cosmic@galaxy.com"></div>
+        <div class="auth-input-group"><label>Password</label><input type="password" id="signupPassword" placeholder="Min 6 characters"></div>
+        <div class="auth-input-group"><label>Confirm</label><input type="password" id="signupConfirm" placeholder="Confirm password"></div>
+        <button class="auth-btn" id="signupBtn">Create Account</button>
+      </div>
+      <p style="text-align:center;margin-top:20px;color:var(--text-dim);">
+        <a id="toggleAuthMode" style="color:var(--neon-cyan);cursor:pointer;">Create an account</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="mainApp" style="display:none; width:100%; height:100dvh;">
+    <button class="mobile-toggle" id="mobileToggle">☰</button>
+
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <button class="new-chat-btn" id="newChatBtn">✨ New Chat</button>
+      </div>
+      <div class="sidebar-history" id="sidebarHistory">
+        <div style="color:var(--text-dim);padding:20px;text-align:center;">No conversations yet</div>
+      </div>
+      <div class="sidebar-footer" id="userMenu">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="user-avatar" id="userAvatar">?</div>
+          <div>
+            <div id="userName" style="font-weight:600;">User</div>
+            <div id="userEmail" style="font-size:12px;color:var(--text-dim);"></div>
+          </div>
+        </div>
+        <div class="token-badge" id="tokenMini">2000</div>
+      </div>
+    </div>
+
+    <div class="main-area">
+      <div class="chat-container" id="chatContainer">
+        <div id="chatEmpty" style="height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:24px;">
+          <h1 style="font-size:2.5rem;background:linear-gradient(135deg,#fff,var(--neon-cyan));-webkit-background-clip:text;background-clip:text;color:transparent;">ELren</h1>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;width:100%;max-width:650px;padding:0 20px;">
+            <div class="example-card" data-example="Explain quantum computing simply" style="background:rgba(0,240,255,0.1);border:1px solid var(--neon-cyan);padding:18px;border-radius:16px;cursor:pointer;">💡 Quantum computing</div>
+            <div class="example-card" data-example="Write a Python script for a neon animation" style="background:rgba(255,0,229,0.1);border:1px solid var(--neon-magenta);padding:18px;border-radius:16px;cursor:pointer;">🐍 Python neon</div>
+            <div class="example-card" data-example="What are black holes?" style="background:rgba(180,0,255,0.1);border:1px solid var(--neon-purple);padding:18px;border-radius:16px;cursor:pointer;">🌌 Black holes</div>
+            <div class="example-card" data-example="Create a healthy meal plan" style="background:rgba(0,240,255,0.1);border:1px solid var(--neon-cyan);padding:18px;border-radius:16px;cursor:pointer;">🥗 Meal plan</div>
+          </div>
+        </div>
+        <div id="messagesArea" style="display:none;"></div>
+      </div>
+
+      <div class="input-area">
+        <div class="input-container">
+          <div class="input-box">
+            <textarea id="chatInput" rows="1" placeholder="Message ELren..."></textarea>
+            <div class="input-actions">
+              <button class="input-btn" id="voiceBtn" title="Voice input">🎙️</button>
+              <button class="input-btn send" id="sendBtn">⬆️</button>
+            </div>
+          </div>
+          <div style="text-align:center;margin-top:8px;font-size:11px;color:var(--text-dim);" id="tokenFooter">2000 tokens remaining</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 🌌 VOICE OVERLAY - Galaxy AI Core Design -->
+    <div class="voice-overlay" id="voiceOverlay">
+      <button class="voice-close-btn" id="voiceCloseBtn">✕ Close</button>
+
+      <!-- GALAXY AI CORE SYSTEM -->
+      <div class="galaxy-container" id="galaxyContainer">
+        <div class="galaxy-ring ring-1"></div>
+        <div class="galaxy-ring ring-2"></div>
+        <div class="galaxy-ring ring-3"></div>
+        <div class="core-orb" id="coreOrb">🎤</div>
+      </div>
+
+      <div class="voice-status" id="voiceStatus">Tap the orb or speak to begin</div>
+      <button class="neon-btn" id="voiceStartBtn" style="margin-top:20px;">Start Listening</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
